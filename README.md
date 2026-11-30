@@ -52,7 +52,7 @@ bash scripts/setup-hooks.sh         # activa la validación de commits
 - **Documentación Swagger: http://localhost:8000/api/docs/**
 - Admin de Django: http://localhost:8000/admin/
 
-Usuarios del `seed_demo` (clave `demo12345`): `supervisor`, `comite1`, `operario1` … `operario4`.
+Usuarios del `seed_demo` (clave `demo12345`): `admin`, `supervisor`, `comite1`, `operario1` … `operario6` y `contratista1`.
 
 > **Desde el emulador de Android** el backend no es `localhost` sino `http://10.0.2.2:8000`.
 > Desde un celular físico, la IP de tu PC en la red (`192.168.x.x`), y agrégala a `ALLOWED_HOSTS`.
