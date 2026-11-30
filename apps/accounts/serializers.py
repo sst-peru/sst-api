@@ -1,10 +1,14 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from .models import POLITICA_PRIVACIDAD_VERSION, Area, Company, PrivacyConsent, Role
+from .plans import plan_para
 
 User = get_user_model()
 
@@ -58,9 +62,9 @@ class CompanySerializer(serializers.ModelSerializer):
         fields = (
             "id", "name", "ruc", "address", "worker_count",
             "requires_committee", "worker_accounts", "worker_slots_available",
-            "daily_summary_hour",
+            "daily_summary_hour", "evidence_retention_days", "plan",
         )
-        read_only_fields = ("ruc",)
+        read_only_fields = ("ruc", "plan")
         extra_kwargs = {
             "daily_summary_hour": {"min_value": 0, "max_value": 23},
             "worker_count": {
@@ -79,12 +83,30 @@ class CompanySerializer(serializers.ModelSerializer):
         dejaría de significar algo.
         """
         registradas = self.instance.worker_accounts if self.instance else 0
+        if self.instance is not None:
+            from .plans import PLANES
+
+            tope = PLANES[self.instance.plan]["max_workers"]
+            if value > tope:
+                raise serializers.ValidationError(
+                    f"Tu plan {self.instance.get_plan_display()} cubre hasta {tope} trabajadores. "
+                    "Cambia de plan antes de declarar más."
+                )
         if value < registradas:
             raise serializers.ValidationError(
                 f"Ya hay {registradas} cuentas de trabajador registradas: no puedes declarar "
                 f"menos de {registradas}. Desactiva primero las cuentas que sobren."
             )
         return value
+
+    def update(self, instance, validated_data):
+        """US107: con menos de 20 trabajadores la ley admite supervisor en vez de comité."""
+        empresa = super().update(instance, validated_data)
+        comite = getattr(empresa, "committee", None)
+        if comite is not None and comite.is_supervisor_mode == empresa.requires_committee:
+            comite.is_supervisor_mode = not empresa.requires_committee
+            comite.save(update_fields=["is_supervisor_mode"])
+        return empresa
 
 
 class AreaSerializer(serializers.ModelSerializer):
@@ -357,6 +379,9 @@ class CompanyRegisterSerializer(serializers.Serializer):
             ruc=validated_data["ruc"],
             address=validated_data["address"],
             worker_count=validated_data["worker_count"],
+            # US106 / US108: la empresa nueva arranca en el plan que cubre a sus trabajadores.
+            plan=plan_para(validated_data["worker_count"]),
+            plan_renewal_date=timezone.localdate() + timedelta(days=365),
         )
         user = User(
             username=validated_data["username"],

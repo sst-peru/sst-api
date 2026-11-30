@@ -5,11 +5,20 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Agreement, Committee, CommitteeMember, Meeting
+from .models import (
+    Agreement,
+    Committee,
+    CommitteeElection,
+    CommitteeMember,
+    ElectionCandidate,
+    Meeting,
+)
 from .serializers import (
     AgreementSerializer,
+    CommitteeElectionSerializer,
     CommitteeMemberSerializer,
     CommitteeSerializer,
+    ElectionCandidateSerializer,
     MeetingSerializer,
 )
 
@@ -95,6 +104,36 @@ class AgreementViewSet(ManagerOnlyMixin, viewsets.ModelViewSet):
         return Agreement.objects.filter(
             meeting__committee__company=self.request.user.company_id
         ).select_related("responsible", "meeting")
+
+
+@extend_schema(tags=["Comité de SST"])
+class CommitteeElectionViewSet(ManagerOnlyMixin, viewsets.ModelViewSet):
+    """Elección de los representantes de los trabajadores (US122)."""
+
+    serializer_class = CommitteeElectionSerializer
+
+    def get_queryset(self):
+        return CommitteeElection.objects.filter(
+            committee__company=self.request.user.company_id
+        ).prefetch_related("candidates")
+
+    def perform_create(self, serializer):
+        self._require_manager()
+        committee = Committee.objects.filter(company=self.request.user.company_id).first()
+        if committee is None:
+            raise ValidationError("Primero hay que registrar el comité de SST.")
+        serializer.save(committee=committee)
+
+
+@extend_schema(tags=["Comité de SST"])
+class ElectionCandidateViewSet(ManagerOnlyMixin, viewsets.ModelViewSet):
+    serializer_class = ElectionCandidateSerializer
+    filterset_fields = ("election", "is_elected")
+
+    def get_queryset(self):
+        return ElectionCandidate.objects.filter(
+            election__committee__company=self.request.user.company_id
+        )
 
 
 @extend_schema(tags=["Indicadores del SGSST"])

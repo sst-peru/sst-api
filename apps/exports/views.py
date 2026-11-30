@@ -270,3 +270,39 @@ class CommitteeExportView(_BaseExport):
                 ])
         _ajustar(ws)
         return _responder(wb, "actas_comite_sst")
+
+
+@extend_schema(tags=["Exportaciones para SUNAFIL"])
+class DashboardPdfView(_BaseExport):
+    """Tablero de indicadores en PDF con el periodo y la fecha de generación (US123)."""
+
+    def get(self, request):
+        from apps.reports.indicators import comparar
+
+        from .dashboard_pdf import generar
+
+        dias = self._dias(request, default=30)
+        empresa = request.user.company
+        contenido = generar(empresa, comparar(empresa.id, dias), demo=empresa.is_demo)
+        respuesta = HttpResponse(contenido, content_type="application/pdf")
+        fecha = timezone.localdate().strftime("%Y%m%d")
+        respuesta["Content-Disposition"] = f'attachment; filename="tablero_sst_{fecha}.pdf"'
+        return respuesta
+
+
+@extend_schema(tags=["Exportaciones para SUNAFIL"])
+class FullExportView(_BaseExport):
+    """Todos los datos de la empresa en JSON y CSV, con sus archivos (US109).
+
+    Solo el administrador: es la información completa de la empresa.
+    """
+
+    def get(self, request):
+        from .full_export import generar
+
+        if request.user.role != "ADMIN":
+            raise PermissionDenied("Solo el administrador de la empresa puede exportarlo todo.")
+        respuesta = HttpResponse(generar(request.user.company), content_type="application/zip")
+        fecha = timezone.localdate().strftime("%Y%m%d")
+        respuesta["Content-Disposition"] = f'attachment; filename="resguardo_datos_{fecha}.zip"'
+        return respuesta
