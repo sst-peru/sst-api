@@ -1,15 +1,22 @@
 from django.contrib.auth import get_user_model
+from django.db.models import F
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, viewsets
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
     TokenVerifyView,
 )
+
+from apps.audit.models import AuditAction
+from apps.audit.service import registrar_acceso
 
 from .models import POLITICA_PRIVACIDAD_VERSION, Area, PrivacyConsent
 from .serializers import (
@@ -34,9 +41,34 @@ class SSTTokenObtainPairView(TokenObtainPairView):
     throttle_scope = "login"
 
 
+class SSTTokenRefreshSerializer(TokenRefreshSerializer):
+    """Rechaza el refresh emitido antes de cerrar todas las sesiones (US114)."""
+
+    def validate(self, attrs):
+        refresh = RefreshToken(attrs["refresh"])
+        user = User.objects.filter(pk=refresh.get("user_id")).first()
+        if user is None or refresh.get("tv", 0) != user.token_version:
+            raise InvalidToken("La sesión se cerró desde otro dispositivo.")
+        return super().validate(attrs)
+
+
 @extend_schema(tags=["Autenticación y sesión"])
 class SSTTokenRefreshView(TokenRefreshView):
     """Renueva el token de acceso a partir del refresh, sin volver a pedir la contraseña."""
+
+    serializer_class = SSTTokenRefreshSerializer
+
+
+@extend_schema(tags=["Autenticación y sesión"], request=None, responses={204: None})
+class LogoutAllView(APIView):
+    """Cierra todas las sesiones del usuario en todos sus dispositivos (US114).
+
+    Los tokens de acceso y de renovación emitidos hasta ahora dejan de valer en el acto.
+    """
+
+    def post(self, request):
+        User.objects.filter(pk=request.user.pk).update(token_version=F("token_version") + 1)
+        return Response(status=204)
 
 
 @extend_schema(tags=["Autenticación y sesión"])
@@ -167,7 +199,8 @@ class UserViewSet(viewsets.ModelViewSet):
     """
 
     filterset_fields = ("role", "area", "is_active")
-    search_fields = ("first_name", "last_name", "username", "dni")
+    # El DNI está cifrado en reposo (TS29) y no admite búsqueda por contenido.
+    search_fields = ("first_name", "last_name", "username")
 
     def get_serializer_class(self):
         if self.action in {"create", "update", "partial_update"}:
@@ -182,6 +215,15 @@ class UserViewSet(viewsets.ModelViewSet):
             .select_related("area")
             .order_by("first_name", "last_name", "id")
         )
+
+    def retrieve(self, request, *args, **kwargs):
+        respuesta = super().retrieve(request, *args, **kwargs)
+        # US113: consultar la ficha de una persona (DNI y teléfono) queda registrado.
+        registrar_acceso(
+            AuditAction.CONSULTAR, request, resource="accounts.user",
+            detail=f"Ficha del usuario #{kwargs.get('pk')}",
+        )
+        return respuesta
 
     def perform_create(self, serializer):
         serializer.save(company=self.request.user.company)

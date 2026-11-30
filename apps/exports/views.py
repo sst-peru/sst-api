@@ -15,6 +15,8 @@ from openpyxl.utils import get_column_letter
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 
+from apps.audit.models import AuditAction
+from apps.audit.service import registrar_acceso
 from apps.committee.models import Committee
 from apps.epp.models import EppDelivery
 from apps.inspections.models import Inspection
@@ -63,6 +65,15 @@ class _BaseExport(APIView):
         super().initial(request, *args, **kwargs)
         if not request.user.can_manage:
             raise PermissionDenied("Solo supervisor o comité de SST puede exportar evidencia.")
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        # US113 / TB03: cada exportación de evidencia queda en el registro de auditoría.
+        if response.status_code == 200 and getattr(request, "user", None) is not None                 and request.user.is_authenticated:
+            registrar_acceso(
+                AuditAction.EXPORTAR, request, resource=f"exports.{type(self).__name__}",
+                detail=request.path.rsplit("/", 1)[-1] or request.path,
+            )
+        return super().finalize_response(request, response, *args, **kwargs)
 
     def _dias(self, request, default: int = 365) -> int:
         try:

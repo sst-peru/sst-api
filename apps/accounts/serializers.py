@@ -241,6 +241,8 @@ class SSTTokenObtainPairSerializer(TokenObtainPairSerializer):
         token = super().get_token(user)
         token["role"] = user.role
         token["company_id"] = user.company_id
+        # Versión de sesión: si el usuario cierra todas sus sesiones, este token deja de valer.
+        token["tv"] = user.token_version
         return token
 
     def validate(self, attrs):

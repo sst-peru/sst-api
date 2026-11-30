@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
 
+from .fields import EncryptedCharField
+
 # Version vigente de la politica de privacidad. Al publicar una nueva se sube esta
 # constante y el consentimiento anterior deja de valer: la Ley N° 29733 exige que el
 # consentimiento sea informado, y no lo es si la politica cambio despues de darlo.
@@ -21,6 +23,12 @@ class Company(models.Model):
     is_demo = models.BooleanField("datos de demostración", default=False)
     # Hora local a la que el comité recibe el resumen diario (US103).
     daily_summary_hour = models.PositiveSmallIntegerField("hora del resumen diario", default=7)
+    # Plazo tras el cual se elimina la fotografía de un hallazgo cerrado (US115). Por defecto
+    # cinco años, el plazo general de conservación de registros del D.S. N° 005-2012-TR; el
+    # registro documental del hallazgo se conserva.
+    evidence_retention_days = models.PositiveIntegerField(
+        "días de conservación de fotografías", default=1825
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -95,8 +103,11 @@ class User(AbstractUser):
         Area, on_delete=models.SET_NULL, related_name="users", null=True, blank=True
     )
     role = models.CharField("rol", max_length=20, choices=Role.choices, default=Role.OPERARIO)
-    dni = models.CharField("DNI", max_length=8, blank=True)
-    phone = models.CharField("teléfono", max_length=20, blank=True)
+    # Cifrados en reposo (TS29).
+    dni = EncryptedCharField("DNI", plain_max_length=8, blank=True)
+    phone = EncryptedCharField("teléfono", plain_max_length=20, blank=True)
+    # Sube al cerrar todas las sesiones: invalida todos los tokens emitidos antes (US114).
+    token_version = models.PositiveIntegerField("versión de sesión", default=0)
 
     # La ubicacion del hallazgo es util pero no imprescindible: el trabajador puede
     # apagarla cuando quiera y el API deja de guardarla desde ese momento. Arranca

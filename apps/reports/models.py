@@ -94,6 +94,8 @@ class Report(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     assigned_at = models.DateTimeField("asignado el", null=True, blank=True)
     closed_at = models.DateTimeField("cerrado el", null=True, blank=True)
+    # Cuándo se eliminó la foto por la política de retención (US115).
+    photo_purged_at = models.DateTimeField("foto eliminada el", null=True, blank=True)
 
     # Variante del formulario con que se creó: insumo del experimento A/B.
     form_variant = models.CharField("variante de formulario", max_length=20, blank=True)
