@@ -19,6 +19,8 @@ class Company(models.Model):
     # Marca la empresa que carga el comando seed_demo. La usan las pantallas de
     # metricas para advertir que lo que se ve no es una operacion real.
     is_demo = models.BooleanField("datos de demostración", default=False)
+    # Hora local a la que el comité recibe el resumen diario (US103).
+    daily_summary_hour = models.PositiveSmallIntegerField("hora del resumen diario", default=7)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -58,9 +58,11 @@ class CompanySerializer(serializers.ModelSerializer):
         fields = (
             "id", "name", "ruc", "address", "worker_count",
             "requires_committee", "worker_accounts", "worker_slots_available",
+            "daily_summary_hour",
         )
         read_only_fields = ("ruc",)
         extra_kwargs = {
+            "daily_summary_hour": {"min_value": 0, "max_value": 23},
             "worker_count": {
                 "min_value": 1,
                 "error_messages": {

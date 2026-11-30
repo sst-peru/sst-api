@@ -138,6 +138,12 @@ STORAGES = {
 BACKUP_ENCRYPTION_KEY = config("BACKUP_ENCRYPTION_KEY", default="")
 BACKUP_RETENTION = config("BACKUP_RETENTION", default=14, cast=int)
 
+# Notificaciones push (TS17). Con PUSH_BACKEND=fcm se envían por Firebase Cloud Messaging con
+# la cuenta de servicio indicada; sin proveedor, cada push queda registrado como pendiente y el
+# aviso sigue visible dentro de la aplicación.
+PUSH_BACKEND = config("PUSH_BACKEND", default="")
+FCM_CREDENTIALS_FILE = config("FCM_CREDENTIALS_FILE", default="")
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",

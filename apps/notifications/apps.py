@@ -3,4 +3,4 @@ from django.apps import AppConfig
 
 class NotificationsConfig(AppConfig):
     name = "apps.notifications"
-    verbose_name = "Correo transaccional"
+    verbose_name = "Notificaciones y tareas programadas"
