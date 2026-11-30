@@ -38,11 +38,13 @@ INSTALLED_APPS = [
     "apps.documents",
     "apps.monitoring",
     "apps.notifications",
+    "apps.audit",
 ]
 
 MIDDLEWARE = [
     # Primero, para que el identificador de correlación cubra toda la petición.
     "config.observability.RequestLogMiddleware",
+    "apps.audit.middleware.AuditContextMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -122,6 +124,8 @@ if AWS_STORAGE_BUCKET_NAME:
             "signature_version": "s3v4",
             "querystring_expire": config("AWS_QUERYSTRING_EXPIRE", default=3600, cast=int),
             "file_overwrite": False,
+            # Cifrado en reposo de las fotos y documentos en el bucket (TS29).
+            "object_parameters": {"ServerSideEncryption": "AES256"},
         },
     }
 else:
@@ -138,6 +142,10 @@ STORAGES = {
 BACKUP_ENCRYPTION_KEY = config("BACKUP_ENCRYPTION_KEY", default="")
 BACKUP_RETENTION = config("BACKUP_RETENTION", default=14, cast=int)
 
+# Cifrado de datos personales en reposo (TS29): clave Fernet para DNI y teléfono. Sin ella se
+# deriva de SECRET_KEY; en producción debe configurarse y guardarse aparte.
+FIELD_ENCRYPTION_KEY = config("FIELD_ENCRYPTION_KEY", default="")
+
 # Notificaciones push (TS17). Con PUSH_BACKEND=fcm se envían por Firebase Cloud Messaging con
 # la cuenta de servicio indicada; sin proveedor, cada push queda registrado como pendiente y el
 # aviso sigue visible dentro de la aplicación.
@@ -146,7 +154,7 @@ FCM_CREDENTIALS_FILE = config("FCM_CREDENTIALS_FILE", default="")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.audit.authentication.SSTJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_FILTER_BACKENDS": (

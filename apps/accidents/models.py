@@ -12,6 +12,8 @@ from django.conf import settings
 from django.db import models, transaction
 from django.utils import timezone
 
+from apps.accounts.fields import EncryptedCharField
+
 # Artículo 82 de la Ley N° 29783: el empleador notifica al Ministerio de Trabajo los
 # accidentes de trabajo mortales y los incidentes peligrosos dentro de las 24 horas de
 # ocurridos. El resto se declara en el plazo mensual ordinario.
@@ -77,7 +79,7 @@ class Accident(models.Model):
         related_name="accidents_suffered", verbose_name="trabajador accidentado",
     )
     injured_name = models.CharField("nombre del accidentado", max_length=150, blank=True)
-    injured_dni = models.CharField("DNI del accidentado", max_length=8, blank=True)
+    injured_dni = EncryptedCharField("DNI del accidentado", plain_max_length=8, blank=True)
     lost_days = models.PositiveIntegerField("días perdidos", default=0)
 
     # Trazabilidad: si el peligro ya había sido reportado y nadie le hizo seguimiento, el

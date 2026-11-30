@@ -111,11 +111,19 @@ def resumen_diario() -> str:
     return f"{enviados} resúmenes enviados"
 
 
+def purgar_fotos_vencidas() -> str:
+    """US115: elimina las fotos de hallazgos cerrados que superaron el plazo de retención."""
+    from apps.reports.retention import purgar_fotos_vencidas as purgar
+
+    return purgar()
+
+
 # Lista de tareas que ejecuta el comando. Otras apps agregan las suyas aquí.
 TAREAS = [
     ("avisar_criticos_sin_asignar", avisar_criticos_sin_asignar),
     ("avisar_acuerdos_por_vencer", avisar_acuerdos_por_vencer),
     ("resumen_diario", resumen_diario),
+    ("purgar_fotos_vencidas", purgar_fotos_vencidas),
 ]
 
 
