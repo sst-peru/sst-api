@@ -131,9 +131,16 @@ class InspectionComplianceView(APIView):
         ).count()
         scheduled = totals["scheduled"] or 0
         rate = round(totals["done"] / scheduled * 100, 2) if scheduled else None
+        from apps.agents.models import MonitoringProgram
+
+        monitoreos_vencidos = MonitoringProgram.objects.filter(
+            company=request.user.company_id, is_active=True, next_due__lt=timezone.localdate()
+        ).count()
         return Response(
             {
                 "window_days": days,
+                # US95: los monitoreos de agentes vencidos se muestran junto a las inspecciones.
+                "overdue_monitoring": monitoreos_vencidos,
                 "scheduled": scheduled,
                 "performed": totals["done"],
                 "pending": totals["pending"],

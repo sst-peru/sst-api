@@ -50,6 +50,7 @@ class ReportSerializer(serializers.ModelSerializer):
     actions = ReportActionSerializer(many=True, read_only=True)
     resolution_hours = serializers.FloatField(read_only=True)
     source_inspection_label = serializers.SerializerMethodField()
+    contractor_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Report
@@ -59,7 +60,7 @@ class ReportSerializer(serializers.ModelSerializer):
             "status", "assigned_to", "assigned_to_name", "closure_note",
             "reported_by", "reported_by_name", "occurred_at", "created_at", "closed_at",
             "resolution_hours", "form_variant", "synced_offline", "is_anonymous", "actions",
-            "source_inspection", "source_inspection_label",
+            "source_inspection", "source_inspection_label", "contractor_name", "photo_purged_at",
         )
         read_only_fields = (
             "reported_by", "created_at", "closed_at", "resolution_hours", "actions",
@@ -71,6 +72,16 @@ class ReportSerializer(serializers.ModelSerializer):
         if inspeccion is None:
             return None
         return f"{inspeccion.schedule.title} del {inspeccion.due_date:%d/%m/%Y}"
+
+    def get_contractor_name(self, report) -> str | None:
+        """US98: contratista del autor, visible para la empresa principal.
+
+        En un reporte anónimo no se muestra: la contratista también identifica al autor.
+        """
+        if report.is_anonymous and not self._es_el_autor(report):
+            return None
+        contratista = getattr(report.reported_by, "contractor", None)
+        return contratista.name if contratista else None
 
     def _es_el_autor(self, report) -> bool:
         peticion = self.context.get("request")

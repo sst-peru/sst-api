@@ -379,6 +379,9 @@ class Command(BaseCommand):
                     related_report=criticos,
                 )
 
+        # ----- Monitoreo de agentes, contratistas y permisos de alto riesgo (Sprint 4) -----
+        self._agentes_y_contratistas(company, areas, supervisor, usuarios)
+
         # ----- Resumen -----
         total = Report.objects.filter(company=company).count()
         cerrados = Report.objects.filter(company=company, status=ReportStatus.CERRADO).count()
@@ -395,3 +398,91 @@ class Command(BaseCommand):
             n = Report.objects.filter(reported_by=operario).count()
             self.stdout.write(f"    {operario.username:12} {variantes[operario.id]:8} {n} reportes")
         self.stdout.write("\n  Entra con: supervisor / demo12345\n")
+
+    def _agentes_y_contratistas(self, company, areas, supervisor, usuarios):
+        from apps.agents.models import AgentType, Measurement, MonitoringProgram
+        from apps.agents.models import Frequency as FrecuenciaMonitoreo
+        from apps.contractors.models import (
+            CONDICIONES,
+            Contractor,
+            ContractorDocument,
+            DocumentKind,
+            PermitStatus,
+            WorkPermit,
+            WorkType,
+        )
+
+        hoy = timezone.localdate()
+        if not MonitoringProgram.objects.filter(company=company).exists():
+            ruido = MonitoringProgram.objects.create(
+                company=company, area=areas["Obra Civil"], agent_type=AgentType.FISICO,
+                agent="Ruido", frequency=FrecuenciaMonitoreo.TRIMESTRAL,
+                next_due=hoy + timedelta(days=40), responsible=supervisor,
+            )
+            MonitoringProgram.objects.create(
+                company=company, area=areas["Almacén"], agent_type=AgentType.QUIMICO,
+                agent="Polvo respirable", frequency=FrecuenciaMonitoreo.SEMESTRAL,
+                next_due=hoy - timedelta(days=5), responsible=supervisor,
+            )
+            for agente, tipo, area, valor, limite, unidad, dias in [
+                ("Ruido", AgentType.FISICO, "Obra Civil", "88.40", "85", "dB(A)", 50),
+                ("Iluminación", AgentType.FISICO, "Oficinas", "320", "500", "lux", 35),
+                ("Polvo respirable", AgentType.QUIMICO, "Almacén", "2.10", "3", "mg/m³", 190),
+                ("Carga postural", AgentType.ERGONOMICO, "Almacén", "6", "4", "puntos REBA", 20),
+            ]:
+                Measurement.objects.create(
+                    company=company, area=areas[area], agent_type=tipo, agent=agente,
+                    measured_value=valor, permissible_limit=limite, unit=unidad,
+                    measured_on=hoy - timedelta(days=dias), method="Equipo calibrado",
+                    recorded_by=supervisor, program=ruido if agente == "Ruido" else None,
+                )
+
+        if not Contractor.objects.filter(company=company).exists():
+            montajes = Contractor.objects.create(
+                company=company, name="Montajes Andinos S.A.C.", ruc="20601234567",
+                activity="Montaje de estructuras metálicas", contract_start=hoy - timedelta(days=60),
+                contract_end=hoy + timedelta(days=120), sst_contact_name="Raúl Mendoza",
+                sst_contact_email="sst@montajesandinos.pe",
+            )
+            electro = Contractor.objects.create(
+                company=company, name="Electro Servicios Lima E.I.R.L.", ruc="20609876543",
+                activity="Instalaciones eléctricas", contract_start=hoy - timedelta(days=200),
+                contract_end=hoy + timedelta(days=30), sst_contact_name="Gloria Paredes",
+            )
+            for contratista, tipo, vence in [
+                (montajes, DocumentKind.SCTR, hoy + timedelta(days=90)),
+                (montajes, DocumentKind.PLAN_SST, hoy + timedelta(days=200)),
+                (electro, DocumentKind.SCTR, hoy - timedelta(days=3)),
+                (electro, DocumentKind.EXAMENES, hoy + timedelta(days=60)),
+            ]:
+                ContractorDocument.objects.create(
+                    contractor=contratista, kind=tipo, issued_on=vence - timedelta(days=365),
+                    expires_on=vence,
+                )
+            trabajador, creado = User.objects.get_or_create(
+                username="contratista1",
+                defaults={"role": Role.OPERARIO, "first_name": "Wilmer", "last_name": "Condori Ríos",
+                          "company": company, "area": areas["Obra Civil"],
+                          "contractor": montajes, "email": "contratista1@montajesandinos.pe"},
+            )
+            if creado:
+                trabajador.set_password("demo12345")
+                trabajador.save()
+            permiso = WorkPermit.objects.create(
+                company=company, number=1, contractor=montajes, area=areas["Obra Civil"],
+                work_type=WorkType.ALTURA,
+                description="Montaje de vigas metálicas en el tercer nivel",
+                valid_from=timezone.now() - timedelta(hours=2),
+                valid_until=timezone.now() + timedelta(hours=6), executor_name="Raúl Mendoza",
+                checklist={c: True for c in CONDICIONES[WorkType.ALTURA]},
+                status=PermitStatus.AUTORIZADO, requested_by=trabajador, authorized_by=supervisor,
+                authorized_at=timezone.now() - timedelta(hours=2),
+            )
+            permiso.workers.set([trabajador])
+            WorkPermit.objects.create(
+                company=company, number=2, area=areas["Taller Eléctrico"],
+                work_type=WorkType.ELECTRICO, description="Cambio de interruptor del tablero TG-2",
+                valid_from=timezone.now() + timedelta(days=1),
+                valid_until=timezone.now() + timedelta(days=1, hours=4),
+                executor_name="Pedro Cáceres", requested_by=usuarios["operario3"],
+            )

@@ -118,12 +118,38 @@ def purgar_fotos_vencidas() -> str:
     return purgar()
 
 
+def avisar_monitoreos_vencidos() -> str:
+    """US95: el monitoreo programado que venció sin medición avisa a su responsable."""
+    from apps.agents.models import MonitoringProgram
+
+    vencidos = MonitoringProgram.objects.filter(
+        is_active=True, next_due__lt=timezone.localdate()
+    ).select_related("area", "responsible")
+    avisos = 0
+    for programa in vencidos:
+        destinatarios = [programa.responsible] if programa.responsible else list(
+            gestores(programa.company_id)
+        )
+        for usuario in destinatarios:
+            if notificar(
+                usuario, NotificationKind.MONITOREO_VENCIDO,
+                title=f"Monitoreo vencido: {programa.agent}",
+                body=(f"El monitoreo de {programa.agent} en {programa.area.name} venció el "
+                      f"{programa.next_due:%d/%m/%Y} y no tiene medición registrada."),
+                link="/monitoreo-agentes",
+                dedupe_key=f"monitoreo-{programa.id}-{programa.next_due.isoformat()}",
+            ):
+                avisos += 1
+    return f"{vencidos.count()} monitoreos vencidos, {avisos} avisos enviados"
+
+
 # Lista de tareas que ejecuta el comando. Otras apps agregan las suyas aquí.
 TAREAS = [
     ("avisar_criticos_sin_asignar", avisar_criticos_sin_asignar),
     ("avisar_acuerdos_por_vencer", avisar_acuerdos_por_vencer),
     ("resumen_diario", resumen_diario),
     ("purgar_fotos_vencidas", purgar_fotos_vencidas),
+    ("avisar_monitoreos_vencidos", avisar_monitoreos_vencidos),
 ]
 
 
