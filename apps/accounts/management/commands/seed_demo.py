@@ -92,6 +92,7 @@ class Command(BaseCommand):
 
         usuarios = {}
         for username, role, first, last, dni, area in [
+            ("admin", Role.ADMIN, "Carlos", "Medina Torres", "40918273", "Oficinas"),
             ("supervisor", Role.SUPERVISOR, "Ana", "Quispe Mendoza", "45871203", "Oficinas"),
             ("comite1", Role.COMITE, "Luis", "Ramos Delgado", "41203985", "Obra Civil"),
             ("comite2", Role.COMITE, "Carmen", "Yupanqui Rojas", "43918276", "Almacén"),
