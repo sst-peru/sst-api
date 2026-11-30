@@ -3,6 +3,7 @@ from django.db import models
 from django.utils import timezone
 
 from .fields import EncryptedCharField
+from .plans import Plan
 
 # Version vigente de la politica de privacidad. Al publicar una nueva se sube esta
 # constante y el consentimiento anterior deja de valer: la Ley N° 29733 exige que el
@@ -29,6 +30,9 @@ class Company(models.Model):
     evidence_retention_days = models.PositiveIntegerField(
         "días de conservación de fotografías", default=1825
     )
+    # Suscripción (US108).
+    plan = models.CharField("plan", max_length=12, choices=Plan.choices, default=Plan.ESTANDAR)
+    plan_renewal_date = models.DateField("renovación de la suscripción", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

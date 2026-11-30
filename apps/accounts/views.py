@@ -1,9 +1,11 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db.models import F
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, viewsets
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken
@@ -123,6 +125,54 @@ class CompanyView(generics.RetrieveUpdateAPIView):
                 "Solo supervisor, comité de SST o administrador puede editar los datos de la empresa."
             )
         return empresa
+
+
+@extend_schema(tags=["Empresa, áreas y usuarios"])
+class SubscriptionView(APIView):
+    """Plan vigente, trabajadores cubiertos y renovación (US108). PUT {plan} lo cambia."""
+
+    def _datos(self, empresa):
+        from .plans import PLANES
+
+        renovacion = empresa.plan_renewal_date or (
+            empresa.created_at.date() + timedelta(days=365)
+        )
+        return {
+            "plan": empresa.plan,
+            "plan_label": empresa.get_plan_display(),
+            "covered_workers": PLANES[empresa.plan]["max_workers"],
+            "worker_count": empresa.worker_count,
+            "renewal_date": renovacion.isoformat(),
+            "plans": [
+                {"plan": clave, "label": clave.label, **datos,
+                 "fits": empresa.worker_count <= datos["max_workers"]}
+                for clave, datos in PLANES.items()
+            ],
+        }
+
+    def get(self, request):
+        if request.user.company is None:
+            raise NotFound("Tu cuenta no está asociada a ninguna empresa.")
+        return Response(self._datos(request.user.company))
+
+    def put(self, request):
+        from .plans import PLANES, Plan
+
+        if request.user.role != "ADMIN":
+            raise PermissionDenied("Solo el administrador de la empresa cambia el plan.")
+        empresa = request.user.company
+        nuevo = request.data.get("plan")
+        if nuevo not in Plan.values:
+            raise ValidationError({"plan": "Plan no válido."})
+        if empresa.worker_count > PLANES[nuevo]["max_workers"]:
+            raise ValidationError({"plan": (
+                f"El plan {Plan(nuevo).label} cubre hasta {PLANES[nuevo]['max_workers']} "
+                f"trabajadores y tu empresa declara {empresa.worker_count}."
+            )})
+        empresa.plan = nuevo
+        empresa.plan_renewal_date = timezone.localdate() + timedelta(days=365)
+        empresa.save(update_fields=["plan", "plan_renewal_date"])
+        return Response(self._datos(empresa))
 
 
 @extend_schema(tags=["Privacidad y datos personales"])

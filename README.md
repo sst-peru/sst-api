@@ -18,6 +18,23 @@ El dato de seguridad hoy vive en papel o en un Excel que nadie actualiza. Esta A
 
 Python 3.11 · Django 5.1 · Django REST Framework · SimpleJWT · drf-spectacular · PostgreSQL (SQLite en desarrollo)
 
+## Levantarlo con Docker (todo el entorno)
+
+Con `sst-api` y `sst-web` clonados como carpetas hermanas:
+
+```bash
+docker compose up --build
+```
+
+Levanta PostgreSQL, el API con datos de demostración, las tareas programadas y la web:
+web en http://localhost:5173 y API en http://localhost:8000/api/docs/.
+
+## Tareas programadas
+
+`python manage.py tareas_programadas` revisa vencimientos y envía los avisos (hallazgos críticos
+sin asignar, acuerdos por vencer, resumen diario, monitoreos vencidos) y aplica la política de
+retención de fotos. Se agenda cada hora con cron o se deja corriendo con `--loop`.
+
 ## Levantarlo en local
 
 ```bash

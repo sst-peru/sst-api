@@ -216,6 +216,23 @@ class ReportViewSet(viewsets.ModelViewSet):
 
 
 @extend_schema(tags=["Indicadores del SGSST"])
+class CompareView(APIView):
+    """Compara los indicadores con el periodo anterior de la misma duración (US124).
+
+    ?days=30 fija la duración. Cada indicador trae su variación y si significa mejora.
+    """
+
+    def get(self, request):
+        from .indicators import comparar
+
+        try:
+            dias = max(1, min(int(request.query_params.get("days", 30)), 730))
+        except ValueError:
+            dias = 30
+        return Response(comparar(request.user.company_id, dias))
+
+
+@extend_schema(tags=["Indicadores del SGSST"])
 class MttrView(APIView):
     """MTTR: promedio de horas entre el reporte de un peligro y su cierre.
 

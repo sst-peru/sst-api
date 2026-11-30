@@ -14,6 +14,7 @@ from .views import (
     SSTTokenObtainPairView,
     SSTTokenRefreshView,
     SSTTokenVerifyView,
+    SubscriptionView,
     UserViewSet,
 )
 
@@ -36,6 +37,7 @@ urlpatterns = [
     path("me/", MeView.as_view(), name="me"),
     path("logout-all/", LogoutAllView.as_view(), name="logout-all"),
     path("company/", CompanyView.as_view(), name="company"),
+    path("company/subscription/", SubscriptionView.as_view(), name="subscription"),
     path("privacy/", PrivacyView.as_view(), name="privacy"),
     path("privacy/consent/", PrivacyConsentView.as_view(), name="privacy-consent"),
     path("", include(router.urls)),

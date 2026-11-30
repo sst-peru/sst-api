@@ -163,3 +163,52 @@ class Agreement(models.Model):
 
     def __str__(self) -> str:
         return self.description[:60]
+
+
+class CommitteeElection(models.Model):
+    """Proceso de elección de los representantes de los trabajadores (US122).
+
+    El artículo 49 del reglamento exige que los representantes de los trabajadores se elijan
+    por votación secreta y directa: este registro conserva la convocatoria, el acta, los
+    candidatos con sus votos y los elegidos con su periodo.
+    """
+
+    committee = models.ForeignKey(Committee, on_delete=models.CASCADE, related_name="elections")
+    convened_on = models.DateField("fecha de convocatoria")
+    held_on = models.DateField("fecha de la elección")
+    period_start = models.DateField("inicio del mandato")
+    period_end = models.DateField("fin del mandato")
+    minutes = models.TextField("acta de la elección", blank=True)
+    minutes_file = models.FileField("acta firmada", upload_to="committee/elections/", null=True,
+                                    blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "elección de representantes"
+        verbose_name_plural = "elecciones de representantes"
+        ordering = ("-held_on",)
+
+    def __str__(self) -> str:
+        return f"Elección del {self.held_on:%d/%m/%Y}"
+
+
+class ElectionCandidate(models.Model):
+    election = models.ForeignKey(
+        CommitteeElection, on_delete=models.CASCADE, related_name="candidates"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="election_candidacies",
+    )
+    full_name = models.CharField("candidato", max_length=150)
+    votes = models.PositiveIntegerField("votos", default=0)
+    is_elected = models.BooleanField("elegido", default=False)
+    is_alternate = models.BooleanField("suplente", default=False)
+
+    class Meta:
+        verbose_name = "candidato"
+        verbose_name_plural = "candidatos"
+        ordering = ("-votes", "full_name")
+
+    def __str__(self) -> str:
+        return self.full_name
