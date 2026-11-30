@@ -100,6 +100,7 @@ class UserSerializer(serializers.ModelSerializer):
     # el movil muestran la politica antes de dejar reportar.
     has_accepted_privacy_policy = serializers.BooleanField(read_only=True)
     company_is_demo = serializers.BooleanField(source="company.is_demo", read_only=True)
+    contractor_name = serializers.CharField(source="contractor.name", read_only=True, default=None)
 
     class Meta:
         model = User
@@ -107,8 +108,9 @@ class UserSerializer(serializers.ModelSerializer):
             "id", "username", "email", "first_name", "last_name",
             "role", "dni", "phone", "company", "company_name", "area", "area_name",
             "location_sharing", "has_accepted_privacy_policy", "company_is_demo",
+            "contractor", "contractor_name",
         )
-        read_only_fields = ("role", "company")
+        read_only_fields = ("role", "company", "contractor")
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -193,8 +195,13 @@ class UserWriteSerializer(serializers.ModelSerializer):
         model = User
         fields = (
             "id", "username", "email", "password", "first_name", "last_name",
-            "dni", "phone", "area", "role",
+            "dni", "phone", "area", "role", "contractor",
         )
+
+    def validate_contractor(self, contratista):
+        if contratista and contratista.company_id != self.context["request"].user.company_id:
+            raise serializers.ValidationError("La contratista no pertenece a tu empresa.")
+        return contratista
 
     def validate(self, attrs):
         """El tope de cuentas vale también para el alta manual.

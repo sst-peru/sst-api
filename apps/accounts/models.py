@@ -108,6 +108,12 @@ class User(AbstractUser):
     phone = EncryptedCharField("teléfono", plain_max_length=20, blank=True)
     # Sube al cerrar todas las sesiones: invalida todos los tokens emitidos antes (US114).
     token_version = models.PositiveIntegerField("versión de sesión", default=0)
+    # Trabajador de una contratista (US98): reporta con su cuenta y la empresa principal ve
+    # sus hallazgos asociados a esa contratista.
+    contractor = models.ForeignKey(
+        "contractors.Contractor", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="workers", verbose_name="contratista",
+    )
 
     # La ubicacion del hallazgo es util pero no imprescindible: el trabajador puede
     # apagarla cuando quiera y el API deja de guardarla desde ese momento. Arranca
