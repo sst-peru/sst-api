@@ -9,6 +9,8 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.notifications.service import avisar_asignacion, avisar_cierre
+
 from .models import Category, Report, ReportAction, ReportStatus
 from .serializers import (
     CategorySerializer,
@@ -168,6 +170,7 @@ class ReportViewSet(viewsets.ModelViewSet):
             note=serializer.validated_data.get("note", "") or "Responsable asignado.",
             new_status=report.status,
         )
+        avisar_asignacion(report)
         _clear_prefetch_cache(report)
         return Response(ReportSerializer(report, context={"request": request}).data)
 
@@ -184,6 +187,7 @@ class ReportViewSet(viewsets.ModelViewSet):
         ReportAction.objects.create(
             report=report, author=request.user, note=note, new_status=ReportStatus.CERRADO
         )
+        avisar_cierre(report)
         _clear_prefetch_cache(report)
         return Response(ReportSerializer(report, context={"request": request}).data)
 
@@ -205,6 +209,8 @@ class ReportViewSet(viewsets.ModelViewSet):
             note=serializer.validated_data.get("note", ""),
             new_status=new_status,
         )
+        if new_status == ReportStatus.CERRADO:
+            avisar_cierre(report)
         _clear_prefetch_cache(report)
         return Response(ReportSerializer(report, context={"request": request}).data)
 
