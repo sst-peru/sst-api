@@ -245,3 +245,24 @@ def test_solo_cuentan_los_operarios_de_la_empresa(db):
     datos = c.get(reverse("experiment-results", args=["report_form"])).data
     rapido = next(r for r in datos["results"] if r["variant"] == "rapido")
     assert rapido["users"] == 1
+
+
+def test_el_valor_critico_es_el_de_la_t_de_student():
+    from apps.experiments.estadistica import t_critico
+
+    assert round(t_critico(1), 2) == 12.71
+    assert round(t_critico(10), 2) == 2.23
+    assert round(t_critico(30), 2) == 2.04
+
+
+def test_con_dos_sujetos_no_se_declara_concluyente_por_la_aproximacion_normal():
+    """Con 2 y 4 sujetos, z = 1,96 daría un intervalo sin el cero; la t de Welch no."""
+    from apps.experiments.views import ExperimentResultsView
+
+    comparacion = ExperimentResultsView._comparar([
+        {"variant": "rapido", "users": 2, "_conteos": [17, 20]},
+        {"variant": "largo", "users": 4, "_conteos": [10, 8, 8, 9]},
+    ])
+    assert comparacion["conclusive"] is False
+    assert comparacion["ci_low"] < 0 < comparacion["ci_high"]
+    assert comparacion["degrees_of_freedom"] == 1.21
