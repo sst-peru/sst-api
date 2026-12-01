@@ -13,11 +13,9 @@ from rest_framework.views import APIView
 from apps.accounts.models import Role
 from apps.reports.models import Report
 
+from .estadistica import grados_welch, t_critico
 from .models import Assignment, Experiment
 from .serializers import AssignmentSerializer, ExperimentSerializer
-
-# Nivel de confianza del 95 %: valor crítico de la normal estándar.
-Z_95 = 1.96
 
 # Por debajo de esta cantidad de sujetos por variante el intervalo sale tan ancho que no
 # permite concluir nada. No es un umbral mágico; es el punto a partir del cual la
@@ -153,9 +151,10 @@ class ExperimentResultsView(APIView):
     def _comparar(resultados):
         """Diferencia de medias entre las dos primeras variantes, con su intervalo al 95 %.
 
-        Se usa la aproximación normal de Welch sobre los reportes por usuario. Es el
-        «simplest useful thing» del enunciado: con dos grupos pequeños e independientes no
-        hace falta más, y cualquier cosa más fina daría una falsa sensación de precisión.
+        Se usa la prueba t de Welch sobre los reportes por usuario (8.2.6): no asume varianzas
+        iguales y, con grupos pequeños, usa el valor crítico de la t de Student con los grados
+        de libertad de Welch-Satterthwaite en lugar del 1,96 de la normal, que con pocos
+        sujetos daría un intervalo falsamente estrecho.
         """
         if len(resultados) < 2:
             return None
@@ -176,7 +175,9 @@ class ExperimentResultsView(APIView):
         sa, sb = statistics.stdev(a["_conteos"]), statistics.stdev(b["_conteos"])
         diferencia = ma - mb
         error = sqrt(sa**2 / na + sb**2 / nb)
-        bajo, alto = diferencia - Z_95 * error, diferencia + Z_95 * error
+        gl = grados_welch(sa**2, na, sb**2, nb) if error > 0 else float(na + nb - 2)
+        critico = t_critico(round(gl, 2))
+        bajo, alto = diferencia - critico * error, diferencia + critico * error
         concluyente = error > 0 and (bajo > 0 or alto < 0)
         lift = round(diferencia / mb * 100, 2) if mb else None
 
@@ -205,6 +206,8 @@ class ExperimentResultsView(APIView):
             "variants": [a["variant"], b["variant"]],
             "difference": round(diferencia, 2),
             "standard_error": round(error, 3),
+            "degrees_of_freedom": round(gl, 2),
+            "critical_value": round(critico, 2),
             "confidence_level_pct": 95,
             "ci_low": round(bajo, 2),
             "ci_high": round(alto, 2),
