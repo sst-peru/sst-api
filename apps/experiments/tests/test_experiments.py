@@ -215,3 +215,33 @@ def test_los_resultados_avisan_si_la_empresa_es_de_demostracion(
     assert cliente(supervisor).get(
         reverse("experiment-results", args=[experimento.key])
     ).data["demo_data"] is True
+
+
+def test_solo_cuentan_los_operarios_de_la_empresa(db):
+    """Criterio de inclusión (8.2.4): ni el supervisor ni otra empresa entran al grupo."""
+    from django.contrib.auth import get_user_model
+    from django.urls import reverse
+    from rest_framework.test import APIClient
+
+    from apps.accounts.models import Company, Role
+    from apps.experiments.models import Assignment, Experiment
+
+    usuario = get_user_model()
+    empresa = Company.objects.create(name="A", ruc="20500000011", worker_count=30)
+    otra = Company.objects.create(name="B", ruc="20500000012", worker_count=30)
+    experimento = Experiment.objects.create(
+        key="report_form", name="x", variants=["rapido", "largo"], is_active=True
+    )
+    op = usuario.objects.create_user(username="op", password="x", company=empresa,
+                                     role=Role.OPERARIO)
+    sup = usuario.objects.create_user(username="sup", password="x", company=empresa,
+                                      role=Role.SUPERVISOR)
+    ajeno = usuario.objects.create_user(username="aj", password="x", company=otra,
+                                        role=Role.OPERARIO)
+    for u in (op, sup, ajeno):
+        Assignment.objects.create(experiment=experimento, user=u, variant="rapido")
+    c = APIClient()
+    c.force_authenticate(user=sup)
+    datos = c.get(reverse("experiment-results", args=["report_form"])).data
+    rapido = next(r for r in datos["results"] if r["variant"] == "rapido")
+    assert rapido["users"] == 1
