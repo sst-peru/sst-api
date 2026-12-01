@@ -10,6 +10,7 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import Role
 from apps.reports.models import Report
 
 from .models import Assignment, Experiment
@@ -84,10 +85,14 @@ class ExperimentResultsView(APIView):
         resultados = []
 
         for variant in experiment.variants or []:
+            # Criterio de inclusión (8.2.4): solo operarios activos de la empresa que consulta.
+            # Sin este filtro, un supervisor que abre el formulario o un usuario de otra
+            # empresa entraba al grupo como un cero y bajaba el promedio.
             user_ids = list(
-                Assignment.objects.filter(experiment=experiment, variant=variant).values_list(
-                    "user_id", flat=True
-                )
+                Assignment.objects.filter(
+                    experiment=experiment, variant=variant, user__company_id=empresa_id,
+                    user__role=Role.OPERARIO, user__is_active=True,
+                ).values_list("user_id", flat=True)
             )
             reports = Report.objects.filter(
                 company=empresa_id, reported_by_id__in=user_ids, form_variant=variant
