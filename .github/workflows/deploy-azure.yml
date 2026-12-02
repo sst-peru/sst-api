@@ -23,8 +23,8 @@ env:
   RESOURCE_GROUP: rg-resguardo
   CONTAINER_APP: resguardo-api
   API_HOST: resguardo-api.blackbay-ee3031c7.canadacentral.azurecontainerapps.io
-  # Los secretos (SECRET_KEY, DATABASE_URL, FIELD_ENCRYPTION_KEY, BACKUP_ENCRYPTION_KEY) se
-  # guardan como secretos de la Container App en el portal; este workflow no los toca.
+  # Los valores secretos (secret-key, database-url, field-encryption-key, backup-encryption-key)
+  # se guardan como secretos de la Container App en el portal; aquí solo se referencian.
 
 jobs:
   deploy:
@@ -69,6 +69,9 @@ jobs:
             --set-env-vars WEB_CONCURRENCY=2 DEBUG=False \
               "ALLOWED_HOSTS=$API_HOST" "CSRF_TRUSTED_ORIGINS=https://$API_HOST" \
               SECURE_SSL_REDIRECT=False SECURE_HSTS_SECONDS=3600 \
+              SECRET_KEY=secretref:secret-key DATABASE_URL=secretref:database-url \
+              FIELD_ENCRYPTION_KEY=secretref:field-encryption-key \
+              BACKUP_ENCRYPTION_KEY=secretref:backup-encryption-key \
             --only-show-errors -o none
           az containerapp ingress update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
             --target-port 8000 --only-show-errors -o none
