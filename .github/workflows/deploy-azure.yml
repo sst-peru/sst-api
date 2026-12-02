@@ -1,0 +1,66 @@
+# Despliega el API en Azure Container Apps en cada push a develop.
+# Compila la imagen del Dockerfile, la sube a Azure Container Registry y actualiza la app.
+# Se autentica con OIDC (identidad administrada resguardo-deployer): no hay contraseñas en GitHub.
+name: Deploy Azure
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+env:
+  ACR_NAME: resguardoacr
+  RESOURCE_GROUP: rg-resguardo
+  CONTAINER_APP: resguardo-api
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Iniciar sesión en Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Compilar y subir la imagen
+        run: |
+          ACR_SERVER="$ACR_NAME.azurecr.io"
+          ACR_USER=$(az acr credential show -n "$ACR_NAME" --query username -o tsv)
+          ACR_PASS=$(az acr credential show -n "$ACR_NAME" --query 'passwords[0].value' -o tsv)
+          echo "::add-mask::$ACR_PASS"
+          echo "$ACR_PASS" | docker login "$ACR_SERVER" -u "$ACR_USER" --password-stdin
+          IMAGE="$ACR_SERVER/sst-api:${GITHUB_SHA}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          {
+            echo "ACR_SERVER=$ACR_SERVER"
+            echo "ACR_USER=$ACR_USER"
+            echo "IMAGE=$IMAGE"
+          } >> "$GITHUB_ENV"
+
+      - name: Actualizar la Container App
+        run: |
+          az extension add --name containerapp --upgrade --only-show-errors
+          ACR_PASS=$(az acr credential show -n "$ACR_NAME" --query 'passwords[0].value' -o tsv)
+          echo "::add-mask::$ACR_PASS"
+          az containerapp registry set -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+            --server "$ACR_SERVER" --username "$ACR_USER" --password "$ACR_PASS" --only-show-errors -o none
+          az containerapp ingress update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+            --target-port 8000 --only-show-errors -o none
+          az containerapp update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+            --image "$IMAGE" --cpu 0.5 --memory 1.0Gi --min-replicas 1 --max-replicas 2 \
+            --set-env-vars WEB_CONCURRENCY=2 --only-show-errors -o none
+          az containerapp show -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn -o tsv
