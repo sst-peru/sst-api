@@ -135,6 +135,11 @@ if AWS_STORAGE_BUCKET_NAME:
 else:
     _ALMACENAMIENTO_ARCHIVOS = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
 
+# Sin bucket, el propio API sirve las fotos desde disco (también en producción). En un hosting
+# con disco efímero los archivos se pierden al redesplegar: para producción real conviene
+# configurar el bucket o montar un disco persistente en MEDIA_ROOT.
+SERVE_MEDIA = config("SERVE_MEDIA", default=not AWS_STORAGE_BUCKET_NAME, cast=bool)
+
 STORAGES = {
     "default": _ALMACENAMIENTO_ARCHIVOS,
     # WhiteNoise comprime los estáticos al hacer collectstatic. Sin manifiesto: así las pruebas
