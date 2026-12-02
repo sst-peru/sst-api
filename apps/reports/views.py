@@ -117,6 +117,14 @@ class ReportViewSet(viewsets.ModelViewSet):
         client_uuid = request.data.get("client_uuid")
         if client_uuid:
             existing = Report.objects.filter(client_uuid=client_uuid).first()
+            if existing is not None and existing.reported_by_id != request.user.id:
+                # El client_uuid es unico en toda la base. Si ya pertenece a otra persona
+                # (de esta empresa o de otra), no es un reintento: devolverlo filtraria un
+                # reporte ajeno. Se responde 409 sin datos para que el cliente genere otro.
+                return Response(
+                    {"detail": "El identificador del reporte ya está en uso. Genera uno nuevo."},
+                    status=status.HTTP_409_CONFLICT,
+                )
             if existing is not None:
                 # No es un error: el cliente reintento una sincronizacion. La cabecera se
                 # lo dice para que no cuente el reporte dos veces en su cola local.

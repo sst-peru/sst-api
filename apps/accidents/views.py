@@ -84,6 +84,13 @@ class AccidentViewSet(_ManagerWriteMixin, viewsets.ModelViewSet):
         client_uuid = request.data.get("client_uuid")
         if client_uuid:
             existente = Accident.objects.filter(client_uuid=client_uuid).first()
+            if existente is not None and existente.reported_by_id != request.user.id:
+                # Mismo criterio que los reportes: un UUID ajeno no es un reintento y no se
+                # devuelve el registro de otra persona ni de otra empresa.
+                return Response(
+                    {"detail": "El identificador del registro ya está en uso. Genera uno nuevo."},
+                    status=status.HTTP_409_CONFLICT,
+                )
             if existente is not None:
                 return Response(AccidentSerializer(existente).data, status=status.HTTP_200_OK)
         serializer = self.get_serializer(data=request.data)

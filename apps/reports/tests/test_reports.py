@@ -72,6 +72,30 @@ def test_sincronizacion_offline_no_duplica(operario, area):
     assert Report.objects.count() == 1
 
 
+def test_un_uuid_de_otra_empresa_no_devuelve_el_reporte_ajeno(operario, area):
+    """Seguridad: el reintento solo es idempotente para el autor del reporte."""
+    otra = Company.objects.create(name="Otra empresa SAC", ruc="20999999999", worker_count=10)
+    otra_area = Area.objects.create(company=otra, name="Planta")
+    ajeno = User.objects.create_user(
+        username="ajeno", password="x", company=otra, area=otra_area, role=Role.OPERARIO
+    )
+    uuid_compartido = str(uuid.uuid4())
+    Report.objects.create(
+        company=otra, reported_by=ajeno, kind="ACTO", area=otra_area,
+        client_uuid=uuid_compartido, description="dato de otra empresa",
+    )
+
+    response = auth_client(operario).post(
+        reverse("report-list"),
+        {"client_uuid": uuid_compartido, "kind": "ACTO", "area": area.id},
+        format="json",
+    )
+
+    assert response.status_code == 409
+    assert "description" not in response.data
+    assert Report.objects.filter(company=operario.company).count() == 0
+
+
 def test_operario_no_ve_reportes_de_otros(operario, supervisor, area, company):
     Report.objects.create(company=company, reported_by=supervisor, kind="ACTO", area=area)
     response = auth_client(operario).get(reverse("report-list"))
