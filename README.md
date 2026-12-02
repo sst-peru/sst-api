@@ -57,6 +57,35 @@ Usuarios del `seed_demo` (clave `demo12345`): `admin`, `supervisor`, `comite1`, 
 > **Desde el emulador de Android** el backend no es `localhost` sino `http://10.0.2.2:8000`.
 > Desde un celular físico, la IP de tu PC en la red (`192.168.x.x`), y agrégala a `ALLOWED_HOSTS`.
 
+## Desplegar en producción
+
+La imagen del `Dockerfile` está lista para cualquier hosting de contenedores (Render, Railway,
+Fly.io): prepara los estáticos al construirse (los sirve WhiteNoise), aplica las migraciones al
+arrancar y escucha en el puerto que el hosting entrega en `$PORT`.
+
+Variables de entorno mínimas:
+
+| Variable | Valor en producción |
+|---|---|
+| `DEBUG` | `False` |
+| `SECRET_KEY` | Cadena aleatoria larga: `python -c "import secrets; print(secrets.token_urlsafe(50))"` |
+| `ALLOWED_HOSTS` | Dominio del API, por ejemplo `api.midominio.com` |
+| `DATABASE_URL` | Conexión de Postgres: `postgres://usuario:clave@host:5432/base` |
+| `CORS_ALLOWED_ORIGINS` | URL de la web, por ejemplo `https://app.midominio.com` |
+| `CSRF_TRUSTED_ORIGINS` | URL https del API, para el admin |
+| `FRONTEND_URL` | URL de la web: los enlaces de los correos apuntan ahí |
+| `FIELD_ENCRYPTION_KEY` | Clave Fernet para cifrar DNI y teléfono. **Se guarda aparte: sin ella no se pueden leer esos datos** |
+| `SECURE_SSL_REDIRECT` | `True` |
+| `SECURE_HSTS_SECONDS` | `3600` al inicio; más alto cuando todo funcione por https |
+
+Fotos y documentos: sin bucket, el API los sirve desde disco (`SERVE_MEDIA`). Si el hosting usa
+disco efímero, los archivos se pierden en cada despliegue; para producción real configura las
+variables `AWS_*` con un bucket S3 o Cloudflare R2, o monta un disco persistente en `/app/media`.
+
+Las tareas programadas (`python manage.py tareas_programadas --loop`) corren como un segundo
+servicio con la misma imagen y las mismas variables, igual que el servicio `scheduler` de
+`docker-compose.yml`.
+
 ## Endpoints principales
 
 ### Autenticación (`/api/v1/auth/`)
