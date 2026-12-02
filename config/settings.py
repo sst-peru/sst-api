@@ -365,6 +365,24 @@ CORS_ALLOWED_ORIGINS = config("CORS_ALLOWED_ORIGINS", default="http://localhost:
 # El cliente puede leer el identificador de correlación para mostrarlo al reportar un error.
 CORS_EXPOSE_HEADERS = ["X-Request-ID", "Retry-After"]
 
+# HTTPS detrás del proxy del hosting (Render, Railway, Fly, Nginx). El proxy termina TLS y
+# avisa el esquema original con X-Forwarded-Proto: sin esta línea Django cree que la petición
+# llegó por http y arma los enlaces de las fotos con http://, que el navegador bloquea en una
+# web servida por https.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Redirección a https y HSTS: se activan en producción desde el entorno. Por defecto quedan
+# apagados para que las pruebas y el desarrollo local sigan funcionando por http.
+SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=False, cast=bool)
+SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=0, cast=int)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = config("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=False, cast=bool)
+# Las cookies del admin solo viajan por https fuera de desarrollo.
+SESSION_COOKIE_SECURE = config("SESSION_COOKIE_SECURE", default=not DEBUG, cast=bool)
+CSRF_COOKIE_SECURE = config("CSRF_COOKIE_SECURE", default=not DEBUG, cast=bool)
+# Orígenes https desde los que se puede usar el admin (por ejemplo https://api.midominio.com).
+CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+
 # Correo transaccional (TS19). Sin configurar, los correos salen por consola: sirve en
 # desarrollo y no envía nada por error. En producción basta definir el backend SMTP y sus
 # credenciales en el entorno (o el backend del proveedor que se use).
