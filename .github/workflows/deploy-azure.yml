@@ -57,10 +57,18 @@ jobs:
           # La app descarga la imagen con la identidad administrada (rol AcrPull en el registro):
           # el entorno de Container Apps no acepta usuario y contraseña del registro.
           IDENTITY_ID=$(az identity show -n "$IDENTITY_NAME" -g "$RESOURCE_GROUP" --query id -o tsv)
-          az containerapp identity assign -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
-            --user-assigned "$IDENTITY_ID" --only-show-errors -o none
-          az containerapp registry set -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
-            --server "$ACR_SERVER" --identity "$IDENTITY_ID" --only-show-errors -o none
+          CONFIGURED=$(az containerapp show -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+            --query "properties.configuration.registries[?server=='$ACR_SERVER'].identity" -o tsv)
+          if [ -z "$CONFIGURED" ]; then
+            # Primera vez: se vuelve a una imagen pública para que Azure acepte el cambio de
+            # configuración, y luego se conecta el registro con la identidad.
+            az containerapp update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+              --image mcr.microsoft.com/k8se/quickstart:latest --only-show-errors -o none
+            az containerapp identity assign -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+              --user-assigned "$IDENTITY_ID" --only-show-errors -o none
+            az containerapp registry set -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+              --server "$ACR_SERVER" --identity "$IDENTITY_ID" --only-show-errors -o none
+          fi
           az containerapp ingress update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
             --target-port 8000 --only-show-errors -o none
           az containerapp update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
