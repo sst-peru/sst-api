@@ -49,6 +49,8 @@ MIDDLEWARE = [
     "apps.audit.middleware.AuditContextMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Sirve los estáticos (admin y documentación) con gunicorn, sin servidor web aparte.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -135,7 +137,9 @@ else:
 
 STORAGES = {
     "default": _ALMACENAMIENTO_ARCHIVOS,
-    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    # WhiteNoise comprime los estáticos al hacer collectstatic. Sin manifiesto: así las pruebas
+    # no exigen haber corrido collectstatic antes.
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 
 # Respaldos (TS21): la copia se cifra con esta clave Fernet antes de guardarse. Sin ella, el
