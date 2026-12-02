@@ -59,6 +59,9 @@ Usuarios del `seed_demo` (clave `demo12345`): `admin`, `supervisor`, `comite1`, 
 
 ## Desplegar en producción
 
+> Guía paso a paso para Azure (App Service, PostgreSQL y Static Web Apps):
+> [docs/despliegue-azure.md](docs/despliegue-azure.md).
+
 La imagen del `Dockerfile` está lista para cualquier hosting de contenedores (Render, Railway,
 Fly.io): prepara los estáticos al construirse (los sirve WhiteNoise), aplica las migraciones al
 arrancar y escucha en el puerto que el hosting entrega en `$PORT`.
