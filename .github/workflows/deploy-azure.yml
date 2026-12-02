@@ -20,6 +20,7 @@ env:
   ACR_NAME: resguardoacr
   RESOURCE_GROUP: rg-resguardo
   CONTAINER_APP: resguardo-api
+  IDENTITY_NAME: resguardo-deployer
 
 jobs:
   deploy:
@@ -53,10 +54,13 @@ jobs:
       - name: Actualizar la Container App
         run: |
           az extension add --name containerapp --upgrade --only-show-errors
-          ACR_PASS=$(az acr credential show -n "$ACR_NAME" --query 'passwords[0].value' -o tsv)
-          echo "::add-mask::$ACR_PASS"
+          # La app descarga la imagen con la identidad administrada (rol AcrPull en el registro):
+          # el entorno de Container Apps no acepta usuario y contraseña del registro.
+          IDENTITY_ID=$(az identity show -n "$IDENTITY_NAME" -g "$RESOURCE_GROUP" --query id -o tsv)
+          az containerapp identity assign -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+            --user-assigned "$IDENTITY_ID" --only-show-errors -o none
           az containerapp registry set -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
-            --server "$ACR_SERVER" --username "$ACR_USER" --password "$ACR_PASS" --only-show-errors -o none
+            --server "$ACR_SERVER" --identity "$IDENTITY_ID" --only-show-errors -o none
           az containerapp ingress update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
             --target-port 8000 --only-show-errors -o none
           az containerapp update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
