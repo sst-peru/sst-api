@@ -106,7 +106,9 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+# Carpeta de fotos y documentos subidos. En Azure App Service se apunta a /home/media, la única
+# ruta que sobrevive a cada despliegue; en local queda dentro del proyecto.
+MEDIA_ROOT = Path(config("MEDIA_ROOT", default="") or BASE_DIR / "media")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Almacenamiento de archivos (TS22). Con un bucket configurado, las fotos, planos y documentos
