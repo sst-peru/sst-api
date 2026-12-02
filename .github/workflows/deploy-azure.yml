@@ -60,10 +60,11 @@ jobs:
       - name: Actualizar la Container App
         run: |
           az extension add --name containerapp --upgrade --only-show-errors
-          az containerapp ingress update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
-            --target-port 8000 --only-show-errors -o none
+          # Primero la imagen: cualquier otro cambio crea una revisión con la imagen anterior.
           az containerapp update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
             --image "$IMAGE" --cpu 0.5 --memory 1.0Gi --min-replicas 1 --max-replicas 2 \
             --set-env-vars WEB_CONCURRENCY=2 --only-show-errors -o none
+          az containerapp ingress update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+            --target-port 8000 --only-show-errors -o none
           az containerapp show -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
             --query properties.configuration.ingress.fqdn -o tsv
