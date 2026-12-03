@@ -585,3 +585,26 @@ def test_el_usuario_informa_a_los_clientes_si_falta_el_consentimiento(operario):
     )
 
     assert auth(operario).get(reverse("me")).data["has_accepted_privacy_policy"] is True
+
+
+@pytest.mark.parametrize(
+    "ruta",
+    [
+        "/api/v1/training/sessions/",
+        "/api/v1/training/inductions/",
+        "/api/v1/training/drills/",
+        "/api/v1/contractors/documents/",
+        "/api/v1/agents/programs/",
+        "/api/v1/agents/measurements/",
+    ],
+)
+def test_los_registros_obligatorios_exigen_sesion(db, ruta):
+    """Sin token la respuesta es 401, no un error del servidor al buscar la empresa del anónimo."""
+    respuesta = APIClient().get(ruta)
+    assert respuesta.status_code == 401
+
+
+def test_el_operario_lee_los_registros_obligatorios_pero_no_los_crea(operario):
+    cliente = auth(operario)
+    assert cliente.get("/api/v1/training/sessions/").status_code == 200
+    assert cliente.post("/api/v1/training/sessions/", {}, format="json").status_code == 403

@@ -12,9 +12,13 @@ class ManagerEscribe(permissions.BasePermission):
     message = "Solo supervisor, comité de SST o administrador puede hacer esto."
 
     def has_permission(self, request, view):
+        # Al declarar sus propios permisos la vista reemplaza el IsAuthenticated global, así
+        # que la autenticación se exige aquí: sin ella una lectura anónima llegaba a la consulta.
+        if not (request.user and request.user.is_authenticated):
+            return False
         if request.method in permissions.SAFE_METHODS:
             return True
-        return bool(request.user and request.user.can_manage)
+        return bool(request.user.can_manage)
 
 
 def validar_de_la_empresa(instancia, empresa_id, campo, etiqueta):
